@@ -1,0 +1,2902 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>WILD</title>
+  <script src="https://www.gstatic.com/pillowfort/storage/v1.js" crossorigin="anonymous"></script>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/",
+      "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"
+    }
+  }
+  </script>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --cream: #faf4e6;
+      --cream-deep: #efe4cc;
+      --parchment: rgba(250, 244, 230, 0.94);
+      --bark: #3b2f24;
+      --bark-soft: #635140;
+      --moss: #4d7c47;
+      --moss-bright: #659e5b;
+      --gold: #c88a2e;
+      --gold-soft: #f5dfb0;
+      --border: rgba(99, 81, 64, 0.28);
+      --shadow: 0 8px 24px rgba(59, 47, 36, 0.16);
+      --font-display: 'Spectral', Georgia, serif;
+      --font-body: 'VarelaRound', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #e9dec7;
+      font-family: var(--font-body);
+      color: var(--bark);
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100vw;
+      height: 100dvh;
+      touch-action: none;
+      cursor: default;
+    }
+
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 16px 20px;
+      z-index: 10;
+    }
+
+    /* Title Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 45%, rgba(250, 244, 230, 0.18) 0%, rgba(59, 47, 36, 0.34) 100%);
+      pointer-events: auto;
+      transition: opacity 0.45s ease;
+    }
+
+    #title-overlay.hidden {
+      display: none;
+    }
+
+    .title-card {
+      background: linear-gradient(180deg, rgba(252, 247, 236, 0.94) 0%, rgba(243, 233, 212, 0.94) 100%);
+      border: 2px solid rgba(112, 88, 62, 0.32);
+      border-radius: 22px;
+      padding: 30px 36px;
+      text-align: center;
+      max-width: min(540px, 92vw);
+      box-shadow: 0 20px 50px rgba(45, 34, 22, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    }
+
+    .title-eyebrow {
+      font-size: 12px;
+      letter-spacing: 2.2px;
+      text-transform: uppercase;
+      color: var(--moss);
+      margin-bottom: 6px;
+    }
+
+    .title-heading {
+      font-family: var(--font-display);
+      font-size: clamp(36px, 6vw, 52px);
+      line-height: 1.05;
+      color: var(--bark);
+      margin-bottom: 12px;
+    }
+
+    .title-desc {
+      font-size: 15px;
+      line-height: 1.5;
+      color: var(--bark-soft);
+      margin-bottom: 24px;
+    }
+
+    .primary-btn {
+      pointer-events: auto;
+      font-family: var(--font-display);
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      color: #fffdf8;
+      background: linear-gradient(180deg, #5d9154 0%, #44713e 100%);
+      border: 2px solid #355b30;
+      border-radius: 999px;
+      padding: 12px 36px;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(58, 97, 52, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+    }
+
+    .primary-btn:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.06);
+      box-shadow: 0 9px 20px rgba(58, 97, 52, 0.4);
+    }
+
+    .primary-btn:active {
+      transform: translateY(0);
+    }
+
+    /* Top HUD */
+    .top-hud {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--parchment);
+      border: 1.5px solid var(--border);
+      border-radius: 16px;
+      padding: 8px 16px;
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+      backdrop-filter: blur(6px);
+    }
+
+    .hud-stat-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--bark-soft);
+      display: block;
+      line-height: 1.1;
+    }
+
+    .hud-stat-value {
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--bark);
+      line-height: 1.1;
+    }
+
+    .hud-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+      background: var(--cream-deep);
+      border: 1px solid rgba(99, 81, 64, 0.18);
+    }
+
+    .hud-btn {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-family: var(--font-body);
+      font-size: 14px;
+      color: var(--bark);
+      background: var(--parchment);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 15px;
+      cursor: pointer;
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+      transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+    }
+
+    .hud-btn:hover {
+      transform: translateY(-1px);
+      background: #fffaf0;
+      border-color: var(--moss);
+    }
+
+    /* Top-of-Screen Text Banner Container (cleanly below top HUD bar, outside map area) */
+    #toast-container {
+      position: fixed;
+      top: 74px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      z-index: 25;
+      pointer-events: none;
+      width: min(400px, 90vw);
+    }
+
+    .milestone-toast {
+      background: linear-gradient(135deg, #fffaf0 0%, #f7e6be 100%);
+      border: 2px solid var(--gold);
+      border-radius: 16px;
+      padding: 10px 18px;
+      box-shadow: 0 10px 26px rgba(99, 68, 22, 0.24);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      animation: toastPopIn 0.38s cubic-bezier(0.22, 1.4, 0.36, 1) forwards;
+    }
+
+    .milestone-toast.fade-out {
+      animation: toastOut 0.35s ease forwards;
+    }
+
+    .toast-badge {
+      background: var(--gold);
+      color: #fffdf8;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 15px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .toast-text {
+      font-size: 14px;
+      color: var(--bark);
+      line-height: 1.3;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(-14px) scale(0.92); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes toastOut {
+      from { opacity: 1; transform: translateY(0) scale(1); }
+      to { opacity: 0; transform: translateY(-10px) scale(0.95); }
+    }
+
+    /* Bottom Active Tile Bar */
+    .bottom-hud {
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      width: 100%;
+    }
+
+    .active-tile-card {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: var(--parchment);
+      border: 2px solid var(--border);
+      border-radius: 20px;
+      padding: 10px 20px 10px 12px;
+      box-shadow: 0 12px 30px rgba(59, 47, 36, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      max-width: min(420px, 92vw);
+      transition: transform 0.2s cubic-bezier(0.22, 1.3, 0.36, 1);
+    }
+
+    .active-tile-card.pop {
+      animation: cardPop 0.28s cubic-bezier(0.22, 1.3, 0.36, 1);
+    }
+
+    @keyframes cardPop {
+      0% { transform: scale(0.9); }
+      55% { transform: scale(1.04); }
+      100% { transform: scale(1); }
+    }
+
+    .tile-swatch {
+      width: 54px;
+      height: 54px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      font-size: 26px;
+      flex-shrink: 0;
+      border: 2px solid rgba(59, 47, 36, 0.18);
+      box-shadow: inset 0 -4px 8px rgba(0, 0, 0, 0.12);
+    }
+
+    .tile-card-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .tile-card-kicker {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--bark-soft);
+    }
+
+    .tile-card-name {
+      font-family: var(--font-display);
+      font-size: 21px;
+      font-weight: 700;
+      line-height: 1.1;
+      color: var(--bark);
+    }
+
+    .tile-card-hint {
+      font-size: 12.5px;
+      color: var(--bark-soft);
+      line-height: 1.3;
+    }
+
+    .transform-toast {
+      background: linear-gradient(135deg, #f6fdf3 0%, #e1f2d9 100%);
+      border: 2px solid var(--moss-bright);
+      border-radius: 16px;
+      padding: 9px 16px;
+      box-shadow: 0 10px 26px rgba(47, 84, 42, 0.22);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      animation: toastPopIn 0.38s cubic-bezier(0.22, 1.4, 0.36, 1) forwards;
+    }
+
+    .transform-toast.special-ancient {
+      background: linear-gradient(135deg, #eefbf5 0%, #cfeee0 100%);
+      border-color: #2e8b6e;
+    }
+
+    .transform-toast.special-urban {
+      background: linear-gradient(135deg, #fff9ee 0%, #f7e1bc 100%);
+      border-color: #d48842;
+    }
+
+    .transform-toast.fade-out {
+      animation: toastOut 0.35s ease forwards;
+    }
+
+    .transform-toast-badge {
+      background: var(--moss);
+      color: #fffdf8;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 14px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .transform-toast.special-ancient .transform-toast-badge {
+      background: #2b7a62;
+    }
+
+    .transform-toast.special-urban .transform-toast-badge {
+      background: #c97732;
+    }
+
+    @keyframes toastPopIn {
+      0% { opacity: 0; transform: translateY(-10px) scale(0.76); }
+      60% { opacity: 1; transform: translateY(2px) scale(1.06); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* Celebratory Deck Bonus Pop */
+    .hud-pill.bonus-pop {
+      animation: deckBonusPop 0.55s cubic-bezier(0.22, 1.4, 0.36, 1);
+    }
+
+    @keyframes deckBonusPop {
+      0% { transform: scale(1); box-shadow: var(--shadow); }
+      35% { transform: scale(1.13); border-color: var(--gold); box-shadow: 0 0 0 6px rgba(200, 138, 46, 0.28), var(--shadow); }
+      100% { transform: scale(1); box-shadow: var(--shadow); }
+    }
+
+    /* Compact Floating On-Map Symbol / Number Badges */
+    #world-pop-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 24;
+      overflow: hidden;
+    }
+
+    .world-pop {
+      position: fixed;
+      transform: translate(-50%, -50%);
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-family: var(--font-display);
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.25;
+      white-space: nowrap;
+      pointer-events: none;
+      box-shadow: 0 4px 12px rgba(45, 34, 22, 0.22);
+      animation: worldPopAnim 1.4s cubic-bezier(0.2, 1.35, 0.35, 1) forwards;
+    }
+
+    .world-pop.transform-pop {
+      padding: 2px 6px;
+      font-size: 14px;
+      background: linear-gradient(135deg, #fffdf6 0%, #e4f4dc 100%);
+      border: 1.5px solid var(--moss);
+      color: #254d21;
+    }
+
+    .world-pop.transform-pop.ancient {
+      background: linear-gradient(135deg, #f0fdf7 0%, #c8eedc 100%);
+      border-color: #267d62;
+      color: #174f3d;
+    }
+
+    .world-pop.transform-pop.urban {
+      background: linear-gradient(135deg, #fffaf0 0%, #f8dfba 100%);
+      border-color: #cf7d33;
+      color: #6b3b10;
+    }
+
+    .world-pop.bonus-pop {
+      padding: 2px 7px;
+      font-size: 12px;
+      background: linear-gradient(135deg, #fff9e3 0%, #f6d98f 100%);
+      border: 1.5px solid var(--gold);
+      color: #6b4108;
+    }
+
+    .world-pop.delta-gain-pop {
+      padding: 2px 7px;
+      font-size: 12.5px;
+      background: linear-gradient(135deg, #eefdf2 0%, #c9f5d5 100%);
+      border: 1.5px solid #2e8b4e;
+      color: #16532c;
+      box-shadow: 0 4px 12px rgba(38, 128, 66, 0.28);
+      animation: townEffectPopAnim 1.6s cubic-bezier(0.2, 1.3, 0.35, 1) forwards;
+    }
+
+    .world-pop.delta-loss-pop {
+      padding: 2px 7px;
+      font-size: 12.5px;
+      background: linear-gradient(135deg, #fff4f2 0%, #f9d0ca 100%);
+      border: 1.5px solid #c9463b;
+      color: #7c1f18;
+      box-shadow: 0 4px 12px rgba(176, 52, 42, 0.26);
+      animation: townEffectPopAnim 1.6s cubic-bezier(0.2, 1.3, 0.35, 1) forwards;
+    }
+
+    .world-pop.town-boost-pop {
+      padding: 2px 6px;
+      font-size: 11.5px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #fffbe8 0%, #fae09b 100%);
+      border: 1.5px solid #d4942a;
+      color: #6b3e06;
+      box-shadow: 0 4px 12px rgba(185, 125, 25, 0.24);
+      animation: townEffectPopAnim 1.7s cubic-bezier(0.2, 1.3, 0.35, 1) forwards;
+    }
+
+    .world-pop.town-suppress-pop {
+      padding: 2px 5px;
+      font-size: 11.5px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #fff6f2 0%, #f3d6cc 100%);
+      border: 1.5px solid rgba(184, 86, 68, 0.72);
+      color: #7c2d21;
+      box-shadow: 0 4px 10px rgba(90, 38, 28, 0.2);
+      animation: townEffectPopAnim 1.7s cubic-bezier(0.2, 1.3, 0.35, 1) forwards;
+    }
+
+    @keyframes worldPopAnim {
+      0% { opacity: 0; transform: translate(-50%, -30%) scale(0.55); }
+      18% { opacity: 1; transform: translate(-50%, -68%) scale(1.12); }
+      32% { opacity: 1; transform: translate(-50%, -76%) scale(1); }
+      75% { opacity: 1; transform: translate(-50%, -106%) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -132%) scale(0.94); }
+    }
+
+    @keyframes townEffectPopAnim {
+      0% { opacity: 0; transform: translate(-50%, -15%) scale(0.55); }
+      16% { opacity: 1; transform: translate(-50%, -56%) scale(1.1); }
+      30% { opacity: 1; transform: translate(-50%, -64%) scale(1); }
+      76% { opacity: 0.96; transform: translate(-50%, -94%) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -120%) scale(0.92); }
+    }
+
+    /* Hover Tooltip — compact placed-tile & placement-preview popup */
+    #tile-tooltip {
+      position: fixed;
+      z-index: 30;
+      pointer-events: none;
+      background: rgba(252, 247, 237, 0.96);
+      border: 1.5px solid rgba(77, 124, 71, 0.42);
+      border-radius: 13px;
+      padding: 8px 11px;
+      min-width: 0;
+      max-width: 260px;
+      box-shadow: 0 10px 24px rgba(45, 34, 22, 0.2);
+      opacity: 0;
+      transform: translateY(4px) scale(0.96);
+      transition: opacity 0.12s ease, transform 0.12s ease;
+    }
+
+    #tile-tooltip.visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .tooltip-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid rgba(99, 81, 64, 0.16);
+      padding-bottom: 5px;
+      margin-bottom: 6px;
+    }
+
+    .tooltip-biome {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--font-display);
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--bark);
+      white-space: nowrap;
+    }
+
+    .tooltip-region {
+      font-size: 11.5px;
+      background: var(--cream-deep);
+      color: var(--bark-soft);
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .tooltip-header-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .tooltip-apex-ban {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 21px;
+      height: 21px;
+      border-radius: 999px;
+      background: #fae2df;
+      border: 1.5px solid #d45247;
+      color: #b52d22;
+      flex-shrink: 0;
+    }
+
+    .tooltip-town-boost {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 21px;
+      height: 21px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #fffbe6 0%, #f9df92 100%);
+      border: 1.5px solid #d4942a;
+      color: #7a4606;
+      flex-shrink: 0;
+    }
+
+    .tooltip-empty-pop {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--bark-soft);
+      line-height: 1.2;
+    }
+
+    .tooltip-sub {
+      font-size: 12px;
+      color: var(--moss);
+      margin-bottom: 6px;
+    }
+
+    .tooltip-section-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      color: var(--bark-soft);
+      margin-top: 6px;
+      margin-bottom: 4px;
+    }
+
+    .tooltip-animals {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      margin-bottom: 4px;
+    }
+
+    .animal-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12.5px;
+      background: #e8f1e1;
+      border: 1px solid rgba(77, 124, 71, 0.3);
+      color: #2f542a;
+      padding: 2px 8px 2px 3px;
+      border-radius: 999px;
+    }
+
+    .animal-chip.icon-only,
+    .delta-chip.icon-only {
+      font-size: 13.5px;
+      font-weight: 700;
+      padding: 2px 8px 2px 3px;
+      gap: 5px;
+      line-height: 1.2;
+    }
+
+    .delta-chip.icon-only {
+      padding: 2px 3px 2px 8px;
+    }
+
+    /* Habitat-coded Animal Icon Badges */
+    .species-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 7px;
+      font-size: 13.5px;
+      line-height: 1;
+      flex-shrink: 0;
+      box-sizing: border-box;
+      text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    }
+
+    .species-icon.sm {
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      font-size: 12.5px;
+    }
+
+    .species-icon.lg {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      font-size: 15.5px;
+    }
+
+    /* River = light blue */
+    .species-icon.habitat-river {
+      background: linear-gradient(145deg, #a6dff8 0%, #73c2ec 100%);
+      border: 1.5px solid #4c9cc9;
+    }
+
+    /* Lake = dark blue */
+    .species-icon.habitat-water {
+      background: linear-gradient(145deg, #275b8e 0%, #173a61 100%);
+      border: 1.5px solid #102a47;
+    }
+
+    /* Marshes = blue + gray */
+    .species-icon.habitat-marsh {
+      background: linear-gradient(135deg, #4b84b4 0%, #5b8cb5 46%, #889096 54%, #788087 100%);
+      border: 1.5px solid #52687a;
+    }
+
+    /* Grassland = gray */
+    .species-icon.habitat-grassland {
+      background: linear-gradient(145deg, #9ca2a8 0%, #7d848b 100%);
+      border: 1.5px solid #61676e;
+    }
+
+    /* Highland = light gray */
+    .species-icon.habitat-highland {
+      background: linear-gradient(145deg, #e4e7ea 0%, #cdd2d7 100%);
+      border: 1.5px solid #a9b1b8;
+    }
+
+    /* Forest = dark green */
+    .species-icon.habitat-forest {
+      background: linear-gradient(145deg, #2b6434 0%, #1b4623 100%);
+      border: 1.5px solid #123319;
+    }
+
+    /* Ancient forest = dark green + golden */
+    .species-icon.habitat-ancient_forest {
+      background: linear-gradient(135deg, #1a4b28 0%, #235c33 56%, #d8a637 100%);
+      border: 1.5px solid #e2b03a;
+      box-shadow: inset 0 0 0 1px rgba(255, 228, 148, 0.55), 0 0 5px rgba(216, 166, 55, 0.35);
+    }
+
+    /* Mountain = gray */
+    .species-icon.habitat-mountain {
+      background: linear-gradient(145deg, #9ca2a8 0%, #7d848b 100%);
+      border: 1.5px solid #61676e;
+    }
+
+    /* Urban Settlement = warm terracotta/amber */
+    .species-icon.habitat-urban {
+      background: linear-gradient(145deg, #e09c66 0%, #c67a44 100%);
+      border: 1.5px solid #9d5c2f;
+    }
+
+    .legend-item-name,
+    .guide-card-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tooltip-empty {
+      font-size: 12px;
+      color: var(--bark-soft);
+      font-style: italic;
+    }
+
+    .tooltip-reqs {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .tooltip-reqs li {
+      font-size: 12px;
+      color: var(--bark-soft);
+      line-height: 1.32;
+      padding-left: 10px;
+      position: relative;
+    }
+
+    .tooltip-reqs li::before {
+      content: '•';
+      position: absolute;
+      left: 0;
+      color: var(--gold);
+    }
+
+    /* Modals (Field Guide & Game Over) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(45, 34, 22, 0.52);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      pointer-events: auto;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-panel {
+      background: linear-gradient(180deg, #fcf8ee 0%, #f3e9d2 100%);
+      border: 2px solid rgba(112, 88, 62, 0.36);
+      border-radius: 22px;
+      width: min(760px, 95vw);
+      max-height: min(86dvh, 720px);
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 24px 60px rgba(38, 28, 18, 0.32);
+      overflow: hidden;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 24px;
+      border-bottom: 1.5px solid rgba(99, 81, 64, 0.18);
+      background: rgba(255, 252, 245, 0.65);
+    }
+
+    .modal-title {
+      font-family: var(--font-display);
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--bark);
+    }
+
+    .close-btn {
+      font-family: var(--font-body);
+      font-size: 14px;
+      background: var(--cream-deep);
+      color: var(--bark);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 14px;
+      cursor: pointer;
+    }
+
+    .close-btn:hover {
+      background: #e7d8b8;
+    }
+
+    .guide-tabs {
+      display: flex;
+      gap: 8px;
+      padding: 12px 24px 0;
+      border-bottom: 1px solid rgba(99, 81, 64, 0.14);
+      background: rgba(255, 252, 245, 0.4);
+    }
+
+    .guide-tab {
+      font-family: var(--font-body);
+      font-size: 14px;
+      padding: 8px 16px;
+      border: none;
+      background: transparent;
+      color: var(--bark-soft);
+      border-bottom: 3px solid transparent;
+      cursor: pointer;
+      transition: color 0.14s, border-color 0.14s;
+    }
+
+    .guide-tab.active {
+      color: var(--moss);
+      border-bottom-color: var(--moss);
+      font-weight: 700;
+    }
+
+    .modal-body {
+      padding: 18px 24px 24px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 10px;
+    }
+
+    .guide-card {
+      background: rgba(255, 253, 248, 0.82);
+      border: 1.5px solid rgba(99, 81, 64, 0.18);
+      border-radius: 14px;
+      padding: 11px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .guide-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .guide-card-title {
+      font-family: var(--font-display);
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--bark);
+    }
+
+    .guide-tag {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--cream-deep);
+      color: var(--bark-soft);
+    }
+
+    .guide-tag.apex {
+      background: #f5ddd4;
+      color: #8b3622;
+    }
+
+    .guide-tag.prey {
+      background: #e1f0dc;
+      color: #34622d;
+    }
+
+    .guide-card-body {
+      font-size: 13px;
+      line-height: 1.4;
+      color: var(--bark-soft);
+    }
+
+    .guide-note {
+      background: #f7ebcf;
+      border: 1.5px solid rgba(200, 138, 46, 0.4);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--bark);
+    }
+
+    /* Game Over Summary */
+    #gameover-modal .modal-header {
+      padding: 13px 22px;
+    }
+
+    #gameover-modal .modal-body {
+      padding: 12px 20px 14px;
+      gap: 10px;
+    }
+
+    #gameover-modal .modal-footer {
+      padding: 11px 22px 15px;
+    }
+
+    .summary-hero {
+      text-align: center;
+      padding: 0 0 2px;
+    }
+
+    .summary-score {
+      font-family: var(--font-display);
+      font-size: 40px;
+      font-weight: 700;
+      color: var(--moss);
+      line-height: 1;
+    }
+
+    .summary-label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: var(--bark-soft);
+      margin-top: 2px;
+    }
+
+    .summary-meta {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+      margin-top: 6px;
+      font-size: 13px;
+      color: var(--bark-soft);
+    }
+
+    .summary-meta-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(255, 253, 248, 0.85);
+      border: 1px solid rgba(99, 81, 64, 0.18);
+      border-radius: 999px;
+      padding: 2px 10px;
+      font-size: 12.5px;
+      color: var(--bark);
+    }
+
+    .summary-meta-pill.discovered-pill {
+      background: linear-gradient(135deg, #fff9e6 0%, #f6e4b8 100%);
+      border-color: rgba(200, 138, 46, 0.45);
+      color: #6b4106;
+      font-weight: 700;
+    }
+
+    /* Stacked Population Graph Card */
+    .summary-chart-card {
+      background: rgba(255, 253, 248, 0.84);
+      border: 1.5px solid rgba(99, 81, 64, 0.2);
+      border-radius: 16px;
+      padding: 10px 13px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    }
+
+    .summary-chart-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .summary-chart-title {
+      font-family: var(--font-display);
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--bark);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .summary-chart-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .summary-chart-status {
+      font-size: 12px;
+      color: #875512;
+      background: rgba(247, 230, 190, 0.65);
+      border: 1px solid rgba(200, 138, 46, 0.28);
+      border-radius: 999px;
+      padding: 2px 10px;
+      white-space: nowrap;
+      max-width: 280px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .chart-replay-btn {
+      font-family: var(--font-body);
+      font-size: 12px;
+      color: var(--bark-soft);
+      background: var(--cream-deep);
+      border: 1px solid rgba(99, 81, 64, 0.24);
+      border-radius: 8px;
+      padding: 3px 9px;
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .chart-replay-btn:hover {
+      background: #e7d8b8;
+      color: var(--bark);
+      border-color: var(--moss);
+    }
+
+    .summary-chart-wrap {
+      position: relative;
+      width: 100%;
+      height: 146px;
+    }
+
+    #summary-pop-chart {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+
+    .chart-tooltip {
+      position: absolute;
+      z-index: 6;
+      pointer-events: none;
+      background: rgba(252, 247, 237, 0.97);
+      border: 1.5px solid rgba(77, 124, 71, 0.45);
+      border-radius: 11px;
+      padding: 7px 10px;
+      min-width: 146px;
+      max-width: 210px;
+      box-shadow: 0 8px 20px rgba(45, 34, 22, 0.2);
+      opacity: 0;
+      transform: translateY(3px);
+      transition: opacity 0.1s ease, transform 0.1s ease;
+      font-size: 12px;
+      color: var(--bark);
+    }
+
+    .chart-tooltip.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .chart-tt-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 13px;
+      border-bottom: 1px solid rgba(99, 81, 64, 0.16);
+      padding-bottom: 4px;
+      margin-bottom: 4px;
+    }
+
+    .chart-tt-total {
+      color: var(--moss);
+    }
+
+    .chart-tt-list {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .chart-tt-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+    }
+
+    .chart-tt-row.is-new {
+      font-weight: 700;
+      color: #6b4104;
+    }
+
+    .chart-tt-name {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .chart-tt-val {
+      font-family: var(--font-display);
+      font-weight: 700;
+    }
+
+    .chart-tt-new-badge {
+      font-size: 10px;
+      background: #f5d376;
+      color: #6b4104;
+      padding: 0 5px;
+      border-radius: 999px;
+    }
+
+    .chart-tt-empty {
+      font-size: 11.5px;
+      color: var(--bark-soft);
+      font-style: italic;
+    }
+
+    /* Unified Dynamic Population Graph Legend */
+    .chart-legend {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 5px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(99, 81, 64, 0.14);
+    }
+
+    .chart-legend-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      width: 100%;
+      font-family: var(--font-body);
+      font-size: 12px;
+      color: var(--bark);
+      background: rgba(255, 253, 248, 0.92);
+      border: 1px solid rgba(99, 81, 64, 0.18);
+      border-radius: 10px;
+      padding: 4px 8px 4px 6px;
+      cursor: pointer;
+      text-align: left;
+      transition: opacity 0.16s ease, border-color 0.14s ease, background 0.14s ease, transform 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .chart-legend-item:not(:disabled):hover,
+    .chart-legend-item:not(:disabled):focus-visible,
+    .chart-legend-item.highlighted {
+      border-color: var(--moss);
+      background: linear-gradient(180deg, #fffdf8 0%, #eef6e7 100%);
+      box-shadow: 0 2px 8px rgba(77, 124, 71, 0.16);
+      outline: none;
+    }
+
+    .chart-legend-item.active-turn {
+      border-color: rgba(77, 124, 71, 0.5);
+      background: linear-gradient(180deg, #fffdf8 0%, #f1f7ea 100%);
+    }
+
+    .chart-legend-item.dimmed {
+      opacity: 0.34;
+    }
+
+    .chart-legend-item.extinct {
+      background: linear-gradient(180deg, rgba(255, 250, 236, 0.94) 0%, rgba(247, 235, 206, 0.88) 100%);
+      border: 1px dashed rgba(190, 128, 36, 0.58);
+    }
+
+    .chart-legend-item.extinct:not(:disabled):hover,
+    .chart-legend-item.extinct:not(:disabled):focus-visible,
+    .chart-legend-item.extinct.highlighted {
+      border-style: solid;
+      border-color: #c88a2e;
+      box-shadow: 0 2px 8px rgba(200, 138, 46, 0.22);
+    }
+
+    .chart-legend-item.undiscovered {
+      opacity: 0.45;
+      background: rgba(246, 239, 224, 0.65);
+      border-color: rgba(99, 81, 64, 0.13);
+      cursor: default;
+    }
+
+    .chart-legend-item.unrevealed {
+      opacity: 0.38;
+      background: rgba(246, 239, 224, 0.55);
+    }
+
+    .chart-legend-item.just-discovered {
+      animation: legendDiscoverPop 0.55s cubic-bezier(0.22, 1.35, 0.36, 1);
+    }
+
+    @keyframes legendDiscoverPop {
+      0% { transform: scale(0.92); box-shadow: 0 0 0 0 rgba(216, 160, 40, 0.55); border-color: #d4942a; }
+      45% { transform: scale(1.04); box-shadow: 0 0 0 5px rgba(216, 160, 40, 0.24); border-color: #d4942a; background: #fff9e3; }
+      100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(216, 160, 40, 0); }
+    }
+
+    .chart-legend-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .chart-legend-name {
+      font-weight: 400;
+      color: var(--bark);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .chart-legend-item.undiscovered .chart-legend-name,
+    .chart-legend-item.unrevealed .chart-legend-name {
+      color: var(--bark-soft);
+    }
+
+    .chart-legend-swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      border: 1px solid rgba(59, 47, 36, 0.28);
+    }
+
+    .chart-legend-swatch.empty {
+      background: transparent;
+      border: 1.5px dashed rgba(99, 81, 64, 0.36);
+    }
+
+    .chart-legend-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .chart-legend-extinct {
+      font-size: 9px;
+      font-weight: 700;
+      color: #8a5612;
+      background: rgba(245, 211, 118, 0.56);
+      border: 1px solid rgba(200, 138, 46, 0.38);
+      border-radius: 999px;
+      padding: 1px 5px;
+      white-space: nowrap;
+      line-height: 1.25;
+    }
+
+    .chart-legend-extinct[hidden] {
+      display: none;
+    }
+
+    .chart-legend-count {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 14.5px;
+      color: var(--moss);
+      min-width: 15px;
+      text-align: right;
+      line-height: 1.1;
+    }
+
+    .chart-legend-item.extinct .chart-legend-count {
+      color: #8a5612;
+    }
+
+    .chart-legend-item.undiscovered .chart-legend-count,
+    .chart-legend-item.unrevealed .chart-legend-count {
+      color: var(--bark-soft);
+      font-weight: 400;
+    }
+
+    .modal-footer {
+      padding: 14px 24px 20px;
+      display: flex;
+      justify-content: center;
+      border-top: 1px solid rgba(99, 81, 64, 0.14);
+      background: rgba(255, 252, 245, 0.5);
+    }
+
+    /* Right-Side Docked Legend Panel */
+    #legend-panel {
+      position: fixed;
+      top: 74px;
+      right: 16px;
+      max-height: calc(100dvh - 94px);
+      width: 266px;
+      z-index: 18;
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      background: var(--parchment);
+      border: 1.5px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+      backdrop-filter: blur(8px);
+      overflow: hidden;
+      transition: transform 0.22s ease, opacity 0.2s ease;
+    }
+
+    #legend-panel.collapsed {
+      transform: translateX(calc(100% + 24px));
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .legend-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px 9px;
+      border-bottom: 1px solid rgba(99, 81, 64, 0.16);
+      background: rgba(255, 252, 244, 0.7);
+      flex-shrink: 0;
+    }
+
+    .legend-title {
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--bark);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-toggle-btn {
+      font-family: var(--font-body);
+      font-size: 12px;
+      color: var(--bark-soft);
+      background: var(--cream-deep);
+      border: 1px solid rgba(99, 81, 64, 0.22);
+      border-radius: 8px;
+      padding: 3px 9px;
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+
+    .legend-toggle-btn:hover {
+      background: #e6d6b5;
+      color: var(--bark);
+    }
+
+    #btn-legend-expand {
+      position: fixed;
+      top: 74px;
+      right: 16px;
+      z-index: 18;
+      pointer-events: auto;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-body);
+      font-size: 13px;
+      color: var(--bark);
+      background: var(--parchment);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 13px;
+      cursor: pointer;
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+      backdrop-filter: blur(6px);
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+
+    #btn-legend-expand.visible {
+      display: inline-flex;
+    }
+
+    #btn-legend-expand:hover {
+      transform: translateY(-1px);
+      border-color: var(--moss);
+    }
+
+    .legend-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(99, 81, 64, 0.28) transparent;
+    }
+
+    .legend-section-heading {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--moss);
+      font-weight: 700;
+      padding: 2px 2px 4px;
+      border-bottom: 1px solid rgba(77, 124, 71, 0.2);
+      margin-bottom: 4px;
+    }
+
+    .legend-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .legend-item {
+      background: rgba(255, 253, 248, 0.78);
+      border: 1px solid rgba(99, 81, 64, 0.14);
+      border-radius: 10px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .legend-item-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .legend-item-name {
+      font-family: var(--font-display);
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--bark);
+      line-height: 1.15;
+    }
+
+    .legend-badge {
+      font-size: 9.5px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--cream-deep);
+      color: var(--bark-soft);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .legend-badge.prey {
+      background: #e1f0dc;
+      color: #2f5b28;
+    }
+
+    .legend-badge.apex {
+      background: #f5ddd4;
+      color: #8b3622;
+    }
+
+    .legend-badge.prob {
+      background: #f7e6be;
+      color: #875512;
+    }
+
+    .legend-item-req {
+      font-size: 11.2px;
+      line-height: 1.3;
+      color: var(--bark-soft);
+    }
+
+    /* Dynamic Legend focus & dim states */
+    .legend-focus-card {
+      background: linear-gradient(180deg, #fffdf7 0%, #f4ead2 100%);
+      border: 1.5px solid rgba(77, 124, 71, 0.42);
+      border-radius: 12px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      box-shadow: 0 3px 10px rgba(59, 47, 36, 0.08);
+    }
+
+    .legend-focus-card.preview-mode {
+      border-color: rgba(200, 138, 46, 0.65);
+      background: linear-gradient(180deg, #fffdf5 0%, #f8ebd0 100%);
+    }
+
+    .legend-focus-card.idle-mode {
+      border-color: rgba(99, 81, 64, 0.22);
+      background: rgba(255, 253, 248, 0.72);
+      box-shadow: none;
+    }
+
+    .legend-focus-kicker {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      color: var(--moss);
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .legend-focus-card.preview-mode .legend-focus-kicker {
+      color: #9e6514;
+    }
+
+    .legend-focus-title {
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--bark);
+      line-height: 1.2;
+    }
+
+    .legend-focus-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .legend-focus-list li {
+      font-size: 11.3px;
+      color: var(--bark-soft);
+      line-height: 1.3;
+      padding-left: 10px;
+      position: relative;
+    }
+
+    .legend-focus-list li::before {
+      content: '•';
+      position: absolute;
+      left: 0;
+      color: var(--gold);
+    }
+
+    .legend-item {
+      transition: opacity 0.15s ease, border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+    }
+
+    .legend-item.focused {
+      background: linear-gradient(180deg, #fffdf7 0%, #eef5e6 100%);
+      border-color: rgba(77, 124, 71, 0.55);
+      box-shadow: 0 2px 8px rgba(77, 124, 71, 0.14);
+    }
+
+    .legend-item.dimmed {
+      opacity: 0.42;
+    }
+
+    /* Placement Preview chips */
+    .preview-transform-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin: 4px 0;
+    }
+
+    .transform-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11.8px;
+      background: #f7e9c8;
+      border: 1px solid rgba(200, 138, 46, 0.45);
+      color: #6b4310;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+
+    .delta-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+
+    .delta-chip.pos {
+      background: #e1f1dc;
+      border: 1px solid rgba(77, 124, 71, 0.42);
+      color: #275222;
+    }
+
+    .delta-chip.new-discovery {
+      background: linear-gradient(135deg, #fff6d1 0%, #f5d376 100%);
+      border: 1.5px solid #c98a1c;
+      color: #6b4104;
+      box-shadow: 0 0 8px rgba(218, 158, 36, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+    }
+
+    .delta-chip.neg {
+      background: #fbe2dc;
+      border: 1.5px solid rgba(186, 56, 36, 0.55);
+      color: #962514;
+    }
+
+    .milestone-preview-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11.5px;
+      background: linear-gradient(135deg, #fff5d6, #f4dca0);
+      border: 1px solid rgba(200, 138, 46, 0.55);
+      color: #6e440c;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+
+    /* Zoom Control Pill */
+    .zoom-controls {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      background: var(--parchment);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 3px;
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+      backdrop-filter: blur(6px);
+      gap: 2px;
+    }
+
+    .zoom-btn, .zoom-readout {
+      font-family: var(--font-body);
+      color: var(--bark);
+      background: transparent;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease, box-shadow 0.15s ease;
+    }
+
+    .zoom-btn {
+      width: 30px;
+      height: 32px;
+      font-size: 18px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+    }
+
+    .zoom-btn.rotate-btn {
+      font-size: 15px;
+      width: 28px;
+    }
+
+    .zoom-btn.rotate-btn-left {
+      border-left: 1px solid rgba(99, 81, 64, 0.18);
+      border-radius: 0 10px 10px 0;
+      margin-left: 1px;
+      padding-left: 1px;
+    }
+
+    .zoom-btn.recenter-btn {
+      font-size: 16px;
+      color: var(--bark-soft);
+      border-left: 1px solid rgba(99, 81, 64, 0.18);
+      border-radius: 0 10px 10px 0;
+      width: 32px;
+    }
+
+    .zoom-btn.recenter-btn.panned {
+      color: #6b4104;
+      background: linear-gradient(135deg, #fff5cf 0%, #f3d583 100%);
+      box-shadow: inset 0 0 0 1px rgba(200, 138, 46, 0.55);
+    }
+
+    .zoom-readout {
+      padding: 0 7px;
+      height: 32px;
+      font-size: 12.5px;
+      color: var(--bark-soft);
+      min-width: 44px;
+      text-align: center;
+    }
+
+    .zoom-btn:hover, .zoom-readout:hover {
+      background: var(--cream-deep);
+      color: var(--moss);
+    }
+
+    .zoom-btn.recenter-btn.panned:hover {
+      background: linear-gradient(135deg, #fff8de 0%, #f6df9b 100%);
+      color: #543202;
+    }
+
+    /* Clickable Species HUD Pill */
+    .hud-pill-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      font-family: var(--font-body);
+      text-align: left;
+      transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .hud-pill-btn:hover {
+      transform: translateY(-1px);
+      border-color: var(--moss);
+      background: #fffaf0;
+    }
+
+    /* Left-Side Unified Dynamic Wildlife & Requirements Legend Panel */
+    #wildlife-panel {
+      position: fixed;
+      top: 74px;
+      left: 16px;
+      max-height: calc(100dvh - 94px);
+      width: 266px;
+      z-index: 18;
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      background: var(--parchment);
+      border: 1.5px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+      backdrop-filter: blur(8px);
+      overflow: hidden;
+      transition: transform 0.22s ease, opacity 0.2s ease;
+    }
+
+    #wildlife-panel .legend-body {
+      padding: 7px 10px 8px;
+      gap: 8px;
+    }
+
+    #wildlife-panel .legend-list {
+      gap: 4px;
+    }
+
+    #wildlife-panel .wildlife-species-item {
+      padding: 4px 8px;
+    }
+
+    #wildlife-panel.collapsed {
+      transform: translateX(calc(-100% - 24px));
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    #btn-wildlife-expand {
+      position: fixed;
+      top: 74px;
+      left: 16px;
+      z-index: 18;
+      pointer-events: auto;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-body);
+      font-size: 13px;
+      color: var(--bark);
+      background: var(--parchment);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 13px;
+      cursor: pointer;
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+      backdrop-filter: blur(6px);
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+
+    #btn-wildlife-expand.visible {
+      display: inline-flex;
+    }
+
+    #btn-wildlife-expand:hover {
+      transform: translateY(-1px);
+      border-color: var(--moss);
+    }
+
+    .wildlife-badges {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .legend-badge.active-pop {
+      background: #d8edd2;
+      color: #265220;
+      font-weight: 700;
+    }
+
+    .legend-badge.new-discovery {
+      background: linear-gradient(135deg, #fff4c8 0%, #f4cf6d 100%);
+      border: 1px solid #c98a1c;
+      color: #6b4104;
+      font-weight: 700;
+    }
+
+    .legend-badge.loss-pop {
+      background: #fbe2dc;
+      border: 1px solid rgba(186, 56, 36, 0.45);
+      color: #962514;
+      font-weight: 700;
+    }
+
+    .wildlife-pop-pill {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 12.5px;
+      min-width: 24px;
+      text-align: center;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #e4f1df;
+      color: #2f5b28;
+      border: 1px solid rgba(77, 124, 71, 0.28);
+      flex-shrink: 0;
+      line-height: 1.25;
+    }
+
+    .wildlife-pop-pill.zero,
+    .wildlife-pop-pill.undiscovered {
+      background: var(--cream-deep);
+      color: var(--bark-soft);
+      border-color: rgba(99, 81, 64, 0.16);
+      font-weight: 400;
+    }
+
+    .legend-item.wildlife-undiscovered:not(.focused) {
+      background: rgba(246, 239, 224, 0.62);
+      border-color: rgba(99, 81, 64, 0.12);
+    }
+
+    .legend-item.wildlife-undiscovered:not(.focused) .legend-item-name {
+      color: var(--bark-soft);
+    }
+
+    #legend-panel.collapsed {
+      visibility: hidden;
+    }
+
+    body.on-title #ui-root,
+    body.on-title #legend-panel,
+    body.on-title #btn-legend-expand,
+    body.on-title #wildlife-panel,
+    body.on-title #btn-wildlife-expand {
+      display: none !important;
+    }
+
+    /* Title Mode Selector */
+    .mode-selector {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 9px;
+      margin-bottom: 20px;
+    }
+
+    .mode-option {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 10px 8px;
+      border-radius: 14px;
+      border: 1.5px solid var(--border);
+      background: rgba(255, 253, 248, 0.72);
+      color: var(--bark);
+      font-family: var(--font-body);
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .mode-option:hover {
+      transform: translateY(-1px);
+      border-color: var(--moss);
+      background: #fffdf7;
+    }
+
+    .mode-option.active {
+      border-color: var(--moss);
+      background: linear-gradient(180deg, #f1f8ec 0%, #e4f1db 100%);
+      box-shadow: 0 4px 12px rgba(77, 124, 71, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    }
+
+    .mode-option-title {
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--bark);
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .mode-option-sub {
+      font-size: 11px;
+      color: var(--bark-soft);
+      line-height: 1.2;
+    }
+
+    .mode-option.active .mode-option-title {
+      color: #2f5b28;
+    }
+
+    /* Mode Switcher HUD Accent & Modal Cards */
+    .hud-btn.mode-endless {
+      background: linear-gradient(180deg, #f1f8ec 0%, #e2f0d9 100%);
+      border-color: rgba(77, 124, 71, 0.5);
+      color: #2c5525;
+    }
+
+    .hud-btn.mode-troubleshooting {
+      background: linear-gradient(180deg, #fff8e8 0%, #f5e2ba 100%);
+      border-color: rgba(200, 138, 46, 0.58);
+      color: #6b4104;
+    }
+
+    .hud-btn.end-run-btn {
+      display: none;
+      background: linear-gradient(180deg, #fff8eb 0%, #f5dfb9 100%);
+      border-color: rgba(190, 128, 36, 0.52);
+      color: #6b3f08;
+      font-weight: 700;
+    }
+
+    .hud-btn.end-run-btn.visible {
+      display: inline-flex;
+    }
+
+    .hud-btn.end-run-btn:hover {
+      background: linear-gradient(180deg, #fffbf2 0%, #f1d3a0 100%);
+      border-color: #c88a2e;
+    }
+
+    .hud-btn.muted {
+      opacity: 0.78;
+      background: var(--cream-deep);
+      color: var(--bark-soft);
+    }
+
+    .hud-pill.endless-pill {
+      border-color: rgba(77, 124, 71, 0.45);
+    }
+
+    .hud-pill.troubleshooting-pill {
+      border-color: rgba(200, 138, 46, 0.55);
+    }
+
+    /* Bottom Tile Picker Bar (Troubleshooting Mode) */
+    .active-tile-card.hidden {
+      display: none;
+    }
+
+    #tile-picker-bar {
+      pointer-events: auto;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      background: var(--parchment);
+      border: 2px solid rgba(200, 138, 46, 0.48);
+      border-radius: 18px;
+      padding: 8px 12px 9px;
+      box-shadow: 0 12px 30px rgba(59, 47, 36, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(6px);
+      max-width: min(620px, 96vw);
+    }
+
+    #tile-picker-bar.visible {
+      display: flex;
+    }
+
+    .tile-picker-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      padding: 0 2px;
+    }
+
+    .tile-picker-kicker {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      font-weight: 700;
+      color: #8a5612;
+    }
+
+    .tile-picker-shortcuts {
+      font-size: 10.5px;
+      color: var(--bark-soft);
+    }
+
+    .tile-picker-options {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+      width: 100%;
+    }
+
+    .tile-pick-btn {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 6px;
+      padding: 5px 8px;
+      border-radius: 11px;
+      border: 1.5px solid rgba(99, 81, 64, 0.24);
+      background: rgba(255, 253, 248, 0.86);
+      color: var(--bark);
+      font-family: var(--font-display);
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+      white-space: nowrap;
+      position: relative;
+    }
+
+    .tile-pick-btn.town-pick-btn {
+      background: rgba(255, 250, 241, 0.9);
+      border-color: rgba(188, 128, 66, 0.34);
+    }
+
+    .tile-pick-btn:hover {
+      transform: translateY(-1px);
+      border-color: var(--moss);
+      background: #fffdf8;
+    }
+
+    .tile-pick-btn.active {
+      border-color: var(--moss);
+      background: linear-gradient(180deg, #f2f9ed 0%, #e1f0d7 100%);
+      color: #254d21;
+      box-shadow: 0 4px 12px rgba(77, 124, 71, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      transform: translateY(-1px);
+    }
+
+    .tile-pick-btn.town-pick-btn.active {
+      border-color: #b86c25;
+      background: linear-gradient(180deg, #fff8eb 0%, #f5dfb8 100%);
+      color: #5e330a;
+      box-shadow: 0 4px 12px rgba(184, 108, 37, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+
+    .tile-pick-key {
+      margin-left: auto;
+      font-family: var(--font-body);
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--bark-soft);
+      opacity: 0.72;
+      padding-left: 2px;
+    }
+
+    .tile-pick-swatch {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      display: grid;
+      place-items: center;
+      font-size: 13.5px;
+      flex-shrink: 0;
+      border: 1.5px solid rgba(59, 47, 36, 0.18);
+      box-shadow: inset 0 -2px 4px rgba(0, 0, 0, 0.12);
+    }
+
+    .tile-pick-swatch.biome-grassland { background: linear-gradient(145deg, #88bc64, #d7e5be); }
+    .tile-pick-swatch.biome-forest { background: linear-gradient(145deg, #467a48, #a9c7a0); }
+    .tile-pick-swatch.biome-water { background: linear-gradient(145deg, #4697bd, #b4d8e8); }
+    .tile-pick-swatch.biome-mountain { background: linear-gradient(145deg, #8d8c8a, #d8d5ce); }
+    .tile-pick-swatch.biome-town-grassland {
+      background: linear-gradient(135deg, #88bc64 0%, #b5c777 50%, #e5a56c 100%);
+      border-color: rgba(168, 100, 38, 0.55);
+    }
+    .tile-pick-swatch.biome-town-mountain {
+      background: linear-gradient(135deg, #7d7f82 0%, #aba79d 52%, #dfa26d 100%);
+      border-color: rgba(130, 96, 62, 0.55);
+    }
+    .tile-pick-swatch.biome-town-water {
+      background: linear-gradient(135deg, #3c8fb8 0%, #7ec2db 52%, #e0a56a 100%);
+      border-color: rgba(68, 118, 146, 0.6);
+    }
+    .tile-pick-swatch.biome-town-forest {
+      background: linear-gradient(135deg, #38693d 0%, #6b915c 52%, #d8965d 100%);
+      border-color: rgba(74, 108, 62, 0.6);
+    }
+
+    .tile-picker-hint {
+      font-size: 11.5px;
+      color: var(--bark-soft);
+      text-align: center;
+      line-height: 1.3;
+      max-width: 100%;
+    }
+
+    .mode-cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .mode-card {
+      pointer-events: auto;
+      text-align: left;
+      background: rgba(255, 253, 248, 0.88);
+      border: 1.5px solid rgba(99, 81, 64, 0.22);
+      border-radius: 16px;
+      padding: 15px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      cursor: pointer;
+      font-family: var(--font-body);
+      color: var(--bark);
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+    }
+
+    .mode-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--moss);
+      background: #fffdf8;
+      box-shadow: 0 8px 20px rgba(59, 47, 36, 0.14);
+    }
+
+    .mode-card.active {
+      border-color: var(--moss);
+      background: linear-gradient(180deg, #f6fbf2 0%, #e8f3e0 100%);
+      box-shadow: 0 6px 16px rgba(77, 124, 71, 0.16);
+    }
+
+    .mode-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .mode-card-head .guide-tag {
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .mode-card-title {
+      font-family: var(--font-display);
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--bark);
+      white-space: nowrap;
+    }
+
+    .mode-card-desc {
+      font-size: 13px;
+      line-height: 1.42;
+      color: var(--bark-soft);
+      flex: 1;
+    }
+
+    .mode-card-cta {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--moss);
+      margin-top: 2px;
+    }
+
+    .secondary-btn {
+      pointer-events: auto;
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      color: #2f5b28;
+      background: linear-gradient(180deg, #f5fbf0 0%, #e1efda 100%);
+      border: 2px solid rgba(77, 124, 71, 0.55);
+      border-radius: 999px;
+      padding: 11px 28px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(58, 97, 52, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+      transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+    }
+
+    .secondary-btn:hover {
+      transform: translateY(-2px);
+      background: linear-gradient(180deg, #fbfef9 0%, #d9ebd0 100%);
+      box-shadow: 0 7px 16px rgba(58, 97, 52, 0.22);
+    }
+
+    .secondary-btn:active {
+      transform: translateY(0);
+    }
+
+    .secondary-btn.view-board-btn {
+      color: #5c3d14;
+      background: linear-gradient(180deg, #fffaf0 0%, #f3e4c3 100%);
+      border-color: rgba(186, 132, 48, 0.58);
+      box-shadow: 0 4px 12px rgba(99, 68, 22, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    }
+
+    .secondary-btn.view-board-btn:hover {
+      background: linear-gradient(180deg, #fffdf7 0%, #edd9ae 100%);
+      box-shadow: 0 7px 16px rgba(99, 68, 22, 0.22);
+    }
+
+    .modal-footer {
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* Post-Game Inspect Floating Bar */
+    #postgame-bar {
+      pointer-events: auto;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      background: var(--parchment);
+      border: 2px solid rgba(77, 124, 71, 0.48);
+      border-radius: 20px;
+      padding: 10px 16px 10px 18px;
+      box-shadow: 0 12px 30px rgba(59, 47, 36, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(6px);
+      max-width: min(620px, 94vw);
+    }
+
+    #postgame-bar.visible {
+      display: flex;
+      animation: cardPop 0.28s cubic-bezier(0.22, 1.3, 0.36, 1);
+    }
+
+    .postgame-bar-info {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .postgame-bar-title {
+      font-family: var(--font-display);
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--bark);
+      line-height: 1.15;
+    }
+
+    .postgame-bar-hint {
+      font-size: 11.5px;
+      color: var(--bark-soft);
+      line-height: 1.25;
+    }
+
+    .postgame-bar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .postgame-btn {
+      font-size: 15px;
+      padding: 8px 18px;
+      white-space: nowrap;
+    }
+
+    /* Hexagonal Habitat Diagram Popover (Hover-only beside Left Wildlife Legend) */
+    #habitat-diagram-popover {
+      position: fixed;
+      z-index: 32;
+      pointer-events: none;
+      width: 244px;
+      background: rgba(252, 247, 237, 0.97);
+      border: 1.5px solid rgba(77, 124, 71, 0.48);
+      border-radius: 15px;
+      padding: 10px 12px;
+      box-shadow: 0 12px 28px rgba(45, 34, 22, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(8px);
+      opacity: 0;
+      transform: translateX(-6px) scale(0.96);
+      transition: opacity 0.13s ease, transform 0.13s ease;
+    }
+
+    #habitat-diagram-popover.visible {
+      opacity: 1;
+      transform: translateX(0) scale(1);
+    }
+
+    body.on-title #habitat-diagram-popover {
+      display: none !important;
+    }
+
+    .wildlife-species-item {
+      cursor: pointer;
+    }
+
+    .wildlife-species-item:hover,
+    .wildlife-species-item:focus-visible {
+      background: linear-gradient(180deg, #fffdf7 0%, #eef5e6 100%);
+      border-color: rgba(77, 124, 71, 0.58);
+      outline: none;
+    }
+
+    .hex-diagram-card {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .hex-diagram-card.compact {
+      background: rgba(255, 253, 248, 0.78);
+      border: 1px solid rgba(99, 81, 64, 0.16);
+      border-radius: 11px;
+      padding: 6px 8px;
+      gap: 5px;
+    }
+
+    .hex-diagram-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding-bottom: 5px;
+      border-bottom: 1px solid rgba(99, 81, 64, 0.14);
+    }
+
+    .hex-diagram-card.compact .hex-diagram-head {
+      padding-bottom: 3px;
+    }
+
+    .hex-diagram-species {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-display);
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--bark);
+      line-height: 1.15;
+    }
+
+    .hex-diagram-card.compact .hex-diagram-species {
+      font-size: 13px;
+    }
+
+    .hex-diagram-stage {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 4px 2px;
+      min-height: 54px;
+      background: rgba(244, 236, 214, 0.45);
+      border-radius: 10px;
+      border: 1px solid rgba(99, 81, 64, 0.1);
+    }
+
+    .hex-diagram-card.compact .hex-diagram-stage {
+      min-height: 44px;
+      padding: 3px 2px;
+    }
+
+    .hex-diagram-svg {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      filter: drop-shadow(0 2px 3px rgba(59, 47, 36, 0.14));
+    }
+
+    .hex-diagram-or {
+      font-family: var(--font-display);
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--bark-soft);
+      letter-spacing: 0.6px;
+      padding: 2px 5px;
+      border-radius: 999px;
+      background: var(--cream-deep);
+    }
+
+    .hex-diagram-meta {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .hex-diagram-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+
+    .hex-diagram-pill.rate {
+      background: #e5f2df;
+      border: 1px solid rgba(77, 124, 71, 0.32);
+      color: #2c5726;
+    }
+
+    .hex-diagram-pill.ban {
+      background: #f7ded8;
+      border: 1px solid rgba(168, 68, 48, 0.35);
+      color: #8b2e1d;
+    }
+
+    .hex-diagram-pill.penalty {
+      background: #f7e9c8;
+      border: 1px solid rgba(200, 138, 46, 0.42);
+      color: #7c4d12;
+    }
+
+    .hover-diagrams-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .tooltip-cap {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.2;
+      background: #e6f2e1;
+      color: #2c5726;
+      border: 1px solid rgba(77, 124, 71, 0.3);
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .tooltip-cap.at-cap {
+      background: #fae7c2;
+      color: #824d08;
+      border-color: rgba(200, 138, 46, 0.55);
+    }
+
+    .tooltip-cap-note {
+      font-size: 11px;
+      color: #8a5612;
+      margin-top: 5px;
+      padding-top: 4px;
+      border-top: 1px dashed rgba(200, 138, 46, 0.35);
+      line-height: 1.3;
+    }
+
+    @media (max-width: 960px), (max-height: 520px) {
+      #ui-root { padding: 10px 12px; }
+      .top-hud { gap: 8px; align-items: center; }
+      .hud-group { gap: 6px; flex-wrap: nowrap; }
+      .hud-pill { padding: 5px 10px; gap: 6px; border-radius: 12px; }
+      .hud-icon { width: 24px; height: 24px; font-size: 14px; }
+      .hud-stat-label { font-size: 9.5px; }
+      .hud-stat-value { font-size: 16px; }
+      .hud-btn { padding: 7px 10px; font-size: 12.5px; border-radius: 12px; white-space: nowrap; }
+      .zoom-btn { width: 26px; height: 28px; font-size: 16px; }
+      .zoom-readout { display: none; }
+      .active-tile-card { padding: 7px 13px 7px 9px; gap: 9px; border-radius: 16px; }
+      .tile-swatch { width: 38px; height: 38px; font-size: 20px; border-radius: 10px; }
+      .tile-card-kicker { font-size: 9.5px; }
+      .tile-card-name { font-size: 16px; }
+      .tile-card-hint { font-size: 11px; }
+      #tile-picker-bar { padding: 6px 8px 7px; gap: 4px; border-radius: 14px; }
+      .tile-picker-shortcuts { display: none; }
+      .tile-picker-options { gap: 4px; }
+      .tile-pick-btn { padding: 5px 5px; font-size: 11.5px; gap: 4px; border-radius: 9px; justify-content: center; }
+      .tile-pick-key { display: none; }
+      .tile-pick-swatch { width: 20px; height: 20px; font-size: 12px; border-radius: 6px; }
+      .tile-picker-hint { font-size: 10px; }
+      #legend-panel {
+        top: 56px;
+        right: 12px;
+        max-height: calc(100dvh - 130px);
+        width: min(258px, 84vw);
+      }
+      #btn-legend-expand {
+        top: 56px;
+        right: 12px;
+        padding: 6px 10px;
+        font-size: 12px;
+      }
+      #wildlife-panel {
+        top: 56px;
+        left: 12px;
+        max-height: calc(100dvh - 130px);
+        width: min(258px, 84vw);
+      }
+      #btn-wildlife-expand {
+        top: 56px;
+        left: 12px;
+        padding: 6px 10px;
+        font-size: 12px;
+      }
+      .title-card {
+        padding: 20px 22px;
+      }
+      .title-desc {
+        font-size: 13.5px;
+        margin-bottom: 14px;
+      }
+      .mode-selector {
+        gap: 6px;
+        margin-bottom: 14px;
+      }
+      .mode-option {
+        padding: 8px 6px;
+      }
+      .mode-option-title {
+        font-size: 13.5px;
+      }
+      .mode-option-sub {
+        font-size: 10px;
+      }
+      .mode-cards {
+        grid-template-columns: 1fr;
+      }
+      #postgame-bar {
+        padding: 7px 12px;
+        gap: 8px;
+        border-radius: 16px;
+      }
+      .postgame-bar-title {
+        font-size: 14.5px;
+      }
+      .postgame-bar-hint {
+        display: none;
+      }
+      .postgame-btn {
+        font-size: 13px;
+        padding: 6px 13px;
+      }
+      #gameover-modal .modal-footer {
+        padding: 10px 14px 14px;
+        gap: 8px;
+      }
+      #gameover-modal .modal-footer .primary-btn,
+      #gameover-modal .modal-footer .secondary-btn {
+        font-size: 15px;
+        padding: 8px 18px;
+      }
+      .summary-chart-wrap {
+        height: 132px;
+      }
+      .chart-legend {
+        grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+        gap: 4px;
+      }
+      .chart-legend-item {
+        padding: 4px 7px 4px 6px;
+        font-size: 11.5px;
+      }
+    }
+  </style>
+</head>
+<body class="on-title">
+  <canvas id="game-canvas"></canvas>
+
+  <div id="ui-root">
+    <header class="top-hud">
+      <div class="hud-group">
+        <div class="hud-pill" id="hud-deck-pill" aria-label="Remaining deck">
+          <div class="hud-icon" id="hud-deck-icon" aria-hidden="true">🃏</div>
+          <div>
+            <span class="hud-stat-label" id="hud-deck-label">Deck</span>
+            <span class="hud-stat-value" id="hud-deck">30</span>
+          </div>
+        </div>
+        <div class="hud-pill" aria-label="Total animal score">
+          <div class="hud-icon" aria-hidden="true">🐾</div>
+          <div>
+            <span class="hud-stat-label">Animals</span>
+            <span class="hud-stat-value" id="hud-score">0</span>
+          </div>
+        </div>
+        <button class="hud-pill hud-pill-btn" id="btn-species-toggle" type="button" title="Toggle Wildlife Legend">
+          <div class="hud-icon" aria-hidden="true">🦉</div>
+          <div>
+            <span class="hud-stat-label">Species</span>
+            <span class="hud-stat-value" id="hud-species-count">0/13</span>
+          </div>
+        </button>
+      </div>
+
+      <div class="hud-group">
+        <div class="zoom-controls" aria-label="Camera Controls">
+          <button class="zoom-btn" id="btn-zoom-out" type="button" title="Zoom Out (-)">−</button>
+          <button class="zoom-readout" id="btn-zoom-reset" type="button" title="Reset Zoom (0)">100%</button>
+          <button class="zoom-btn" id="btn-zoom-in" type="button" title="Zoom In (+)">+</button>
+          <button class="zoom-btn rotate-btn rotate-btn-left" id="btn-rotate-left" type="button" title="Rotate Left (Q or Right-Drag)" aria-label="Rotate Camera Left">⟲</button>
+          <button class="zoom-btn rotate-btn" id="btn-rotate-right" type="button" title="Rotate Right (E or Right-Drag)" aria-label="Rotate Camera Right">⟳</button>
+          <button class="zoom-btn recenter-btn" id="btn-recenter" type="button" title="Reset View / Recenter Camera (Space)" aria-label="Reset View">⌖</button>
+        </div>
+        <button class="hud-btn" id="btn-mode" type="button" title="Switch Game Mode or Start New Game">🃏 Standard</button>
+        <button class="hud-btn end-run-btn" id="btn-end-run" type="button" title="End current run and view Ecosystem Summary">🏁 End Run</button>
+        <button class="hud-btn" id="btn-mute" type="button" title="Toggle Sound" aria-pressed="false">🔊 Sound</button>
+        <button class="hud-btn" id="btn-guide" type="button">📖 Field Guide</button>
+      </div>
+    </header>
+
+    <div class="bottom-hud">
+      <div class="active-tile-card" id="active-tile-card">
+        <div class="tile-swatch" id="active-tile-swatch">🌿</div>
+        <div class="tile-card-info">
+          <span class="tile-card-kicker">Active Tile — Click a Glowing Slot</span>
+          <span class="tile-card-name" id="active-tile-name">Grassland</span>
+          <span class="tile-card-hint" id="active-tile-hint">Touches Mountain → Highland, 3+ direct Water/Marsh → Marsh. Any tile: 2%/unique neighbor biome + 12%/adj. Town.</span>
+        </div>
+      </div>
+
+      <div id="tile-picker-bar" role="group" aria-label="Troubleshooting Tile Picker">
+        <div class="tile-picker-header">
+          <span class="tile-picker-kicker">🛠️ Tile Picker — Choose Next Tile</span>
+          <span class="tile-picker-shortcuts">Keys 1–8</span>
+        </div>
+        <div class="tile-picker-options">
+          <button class="tile-pick-btn active" type="button" data-pick-biome="grassland" aria-pressed="true" title="Select Grassland (1)">
+            <span class="tile-pick-swatch biome-grassland" aria-hidden="true">🌿</span>
+            <span>Grassland</span>
+            <span class="tile-pick-key" aria-hidden="true">1</span>
+          </button>
+          <button class="tile-pick-btn" type="button" data-pick-biome="forest" aria-pressed="false" title="Select Forest (2)">
+            <span class="tile-pick-swatch biome-forest" aria-hidden="true">🌲</span>
+            <span>Forest</span>
+            <span class="tile-pick-key" aria-hidden="true">2</span>
+          </button>
+          <button class="tile-pick-btn" type="button" data-pick-biome="water" aria-pressed="false" title="Select Water / Lake (3)">
+            <span class="tile-pick-swatch biome-water" aria-hidden="true">💧</span>
+            <span>Water</span>
+            <span class="tile-pick-key" aria-hidden="true">3</span>
+          </button>
+          <button class="tile-pick-btn" type="button" data-pick-biome="mountain" aria-pressed="false" title="Select Mountain (4)">
+            <span class="tile-pick-swatch biome-mountain" aria-hidden="true">⛰️</span>
+            <span>Mountain</span>
+            <span class="tile-pick-key" aria-hidden="true">4</span>
+          </button>
+          <button class="tile-pick-btn town-pick-btn" type="button" data-pick-biome="town_grassland" aria-pressed="false" title="Select Grass Town (5) — Grassland + Town">
+            <span class="tile-pick-swatch biome-town-grassland" aria-hidden="true">🏡</span>
+            <span>Grass Town</span>
+            <span class="tile-pick-key" aria-hidden="true">5</span>
+          </button>
+          <button class="tile-pick-btn town-pick-btn" type="button" data-pick-biome="town_mountain" aria-pressed="false" title="Select Mountain Town (6) — Mountain + Town">
+            <span class="tile-pick-swatch biome-town-mountain" aria-hidden="true">🏡</span>
+            <span>Mtn Town</span>
+            <span class="tile-pick-key" aria-hidden="true">6</span>
+          </button>
+          <button class="tile-pick-btn town-pick-btn" type="button" data-pick-biome="town_water" aria-pressed="false" title="Select Lake Town (7) — Water/Lake + Town">
+            <span class="tile-pick-swatch biome-town-water" aria-hidden="true">🏡</span>
+            <span>Lake Town</span>
+            <span class="tile-pick-key" aria-hidden="true">7</span>
+          </button>
+          <button class="tile-pick-btn town-pick-btn" type="button" data-pick-biome="town_forest" aria-pressed="false" title="Select Forest Town (8) — Forest + Town">
+            <span class="tile-pick-swatch biome-town-forest" aria-hidden="true">🏡</span>
+            <span>Forest Town</span>
+            <span class="tile-pick-key" aria-hidden="true">8</span>
+          </button>
+        </div>
+        <div class="tile-picker-hint" id="tile-picker-hint">Touches Mountain → Highland, 3+ direct Water/Marsh → Marsh. Any tile: 2%/unique neighbor biome + 12%/adj. Town.</div>
+      </div>
+
+      <div id="postgame-bar" role="region" aria-label="Finished Ecosystem Controls">
+        <div class="postgame-bar-info">
+          <span class="postgame-bar-title">🌿 Ecosystem Complete</span>
+          <span class="postgame-bar-hint">Pan, rotate, zoom &amp; hover tiles to inspect</span>
+        </div>
+        <div class="postgame-bar-actions">
+          <button class="primary-btn postgame-btn" id="btn-reopen-summary" type="button">📊 View Summary</button>
+          <button class="secondary-btn postgame-btn" id="btn-postgame-play-again" type="button">↻ Play Again</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Left-Side Unified Dynamic Wildlife Legend Panel -->
+  <aside id="wildlife-panel" aria-label="Wildlife Legend">
+    <div class="legend-header">
+      <span class="legend-title" style="white-space:nowrap;">🦉 Wildlife <span class="legend-badge prey" id="wildlife-panel-badge">0/13</span></span>
+      <button class="legend-toggle-btn" id="btn-wildlife-collapse" type="button" title="Hide Wildlife Legend" style="white-space:nowrap;">◂ Hide</button>
+    </div>
+    <div class="legend-body" id="wildlife-body"></div>
+  </aside>
+  <button id="btn-wildlife-expand" type="button" title="Show Wildlife Legend">🦉 Wildlife ▸</button>
+
+  <!-- Right-Side Docked Tile Transformations Legend Panel -->
+  <aside id="legend-panel" aria-label="Tile Transformations Legend">
+    <div class="legend-header">
+      <span class="legend-title">🗺️ Legend</span>
+      <button class="legend-toggle-btn" id="btn-legend-collapse" type="button" title="Collapse Legend">Hide ▸</button>
+    </div>
+    <div class="legend-body" id="legend-body"></div>
+  </aside>
+  <button id="btn-legend-expand" type="button" title="Show Legend">◂ 🗺️ Legend</button>
+
+  <div id="toast-container"></div>
+  <div id="world-pop-layer" aria-hidden="true"></div>
+  <div id="tile-tooltip" role="tooltip"></div>
+  <div id="habitat-diagram-popover" role="tooltip"></div>
+
+  <!-- Title Screen -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-eyebrow">Tabletop Ecosystem Strategy</div>
+      <h1 class="title-heading">WILD</h1>
+      <p class="title-desc">
+        Place organic terrain tiles onto a sunlit diorama. Shape rivers, ancient groves, and cozy settlements to nurture thriving wildlife.
+      </p>
+      <div class="mode-selector" role="group" aria-label="Choose Game Mode">
+        <button class="mode-option active" id="btn-title-standard" type="button" aria-pressed="true">
+          <span class="mode-option-title">🃏 Standard</span>
+          <span class="mode-option-sub">30 Tiles · Score Run</span>
+        </button>
+        <button class="mode-option" id="btn-title-endless" type="button" aria-pressed="false">
+          <span class="mode-option-title">∞ Creative</span>
+          <span class="mode-option-sub">No Limit · Random</span>
+        </button>
+        <button class="mode-option" id="btn-title-troubleshooting" type="button" aria-pressed="false">
+          <span class="mode-option-title">🛠️ Troubleshooting</span>
+          <span class="mode-option-sub">Pick Any Tile · Sandbox</span>
+        </button>
+      </div>
+      <button class="primary-btn" id="btn-start" type="button">Begin Landscape</button>
+    </div>
+  </div>
+
+  <!-- Game Mode Modal -->
+  <div class="modal-backdrop" id="mode-modal" aria-hidden="true">
+    <div class="modal-panel" style="max-width: 720px;">
+      <div class="modal-header">
+        <h2 class="modal-title">Game Mode</h2>
+        <button class="close-btn" id="btn-close-mode" type="button">Close</button>
+      </div>
+      <div class="modal-body">
+        <div class="mode-cards">
+          <button class="mode-card active" id="btn-select-standard" type="button">
+            <div class="mode-card-head">
+              <span class="mode-card-title">🃏 Standard</span>
+              <span class="guide-tag prey" id="mode-badge-standard">Active</span>
+            </div>
+            <div class="mode-card-desc">
+              Begin with 30 base tiles and earn bonus tiles from milestones. Grow the highest wildlife population before the deck runs out.
+            </div>
+            <span class="mode-card-cta">Start Standard (30 Tiles) →</span>
+          </button>
+          <button class="mode-card" id="btn-select-endless" type="button">
+            <div class="mode-card-head">
+              <span class="mode-card-title">∞ Creative</span>
+              <span class="guide-tag" id="mode-badge-endless">No Limit</span>
+            </div>
+            <div class="mode-card-desc">
+              Draw randomized base tiles with no tile limit and end your run anytime. Expand your living diorama at your own pace.
+            </div>
+            <span class="mode-card-cta">Start Creative (No Limit) →</span>
+          </button>
+          <button class="mode-card" id="btn-select-troubleshooting" type="button">
+            <div class="mode-card-head">
+              <span class="mode-card-title">🛠️ Troubleshooting</span>
+              <span class="guide-tag" id="mode-badge-troubleshooting">Pick Tiles</span>
+            </div>
+            <div class="mode-card-desc">
+              Choose Grassland, Forest, Water, Mountain, or any of the 4 biome Towns (Grass, Mountain, Lake, Forest) freely before each placement with no tile limit. Test transformations, Town clusters, and wildlife math.
+            </div>
+            <span class="mode-card-cta">Start Troubleshooting →</span>
+          </button>
+        </div>
+        <div class="guide-note">
+          Selecting a mode starts a fresh landscape. Close this window to continue your current diorama.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Field Guide Modal -->
+  <div class="modal-backdrop" id="guide-modal" aria-hidden="true">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2 class="modal-title">Field Guide</h2>
+        <button class="close-btn" id="btn-close-guide" type="button">Close</button>
+      </div>
+      <div class="guide-tabs">
+        <button class="guide-tab active" data-tab="transformations" type="button">Tile Transformations</button>
+        <button class="guide-tab" data-tab="animals" type="button">Wildlife &amp; Ratios</button>
+        <button class="guide-tab" data-tab="milestones" type="button">Milestones &amp; Rules</button>
+      </div>
+      <div class="modal-body" id="guide-content"></div>
+    </div>
+  </div>
+
+  <!-- Game Over Modal -->
+  <div class="modal-backdrop" id="gameover-modal" aria-hidden="true">
+    <div class="modal-panel" style="max-width: 780px; max-height: min(94dvh, 780px);">
+      <div class="modal-header">
+        <h2 class="modal-title">Ecosystem Complete</h2>
+        <button class="close-btn" id="btn-view-ecosystem-header" type="button" title="Hide summary to inspect your finished ecosystem">🗺️ View Board</button>
+      </div>
+      <div class="modal-body">
+        <div class="summary-hero">
+          <div class="summary-score" id="summary-score">0</div>
+          <div class="summary-label">Total Living Animals</div>
+          <div class="summary-meta">
+            <span class="summary-meta-pill" id="summary-tiles">Tiles Placed: 0</span>
+            <span class="summary-meta-pill discovered-pill" id="summary-species">Species Discovered: 0 / 13</span>
+            <span class="summary-meta-pill" id="summary-living" style="display:none;">Living Species: 0</span>
+          </div>
+        </div>
+        <div class="summary-chart-card">
+          <div class="summary-chart-header">
+            <span class="summary-chart-title">📈 Population Over Time</span>
+            <div class="summary-chart-right">
+              <span class="summary-chart-status" id="summary-chart-status">Tracing ecosystem growth...</span>
+              <button class="chart-replay-btn" id="btn-chart-replay" type="button" title="Replay graph animation">↻ Replay</button>
+            </div>
+          </div>
+          <div class="summary-chart-wrap" id="summary-chart-wrap">
+            <canvas id="summary-pop-chart" aria-label="Stacked animal population over time"></canvas>
+            <div class="chart-tooltip" id="summary-chart-tooltip" role="tooltip"></div>
+          </div>
+          <div class="chart-legend" id="summary-chart-legend"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="secondary-btn view-board-btn" id="btn-view-ecosystem" type="button">🗺️ View Ecosystem</button>
+        <button class="primary-btn" id="btn-play-again" type="button">Play Again</button>
+        <button class="secondary-btn" id="btn-play-endless" type="button">∞ Play Creative</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="dist/bundle.js"></script>
+</body>
+</html>
